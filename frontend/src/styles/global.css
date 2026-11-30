@@ -67,3 +67,243 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .kv{display:flex;flex-direction:column;gap:.15rem;padding:.75rem .9rem;border:1px solid var(--border);border-radius:12px;background:var(--glass)}.kv strong{font-size:1.25rem}
 .timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem}.timeline li{display:flex;gap:.7rem;align-items:center}.timeline time{font-variant-numeric:tabular-nums;color:var(--muted);min-width:68px;font-size:.85rem}
 .dot.t-vehicle_detected{background:var(--accent)}.dot.t-vehicle_confirmed{background:var(--warn)}.dot.t-slot_occupied{background:var(--bad)}.dot.t-slot_available,.dot.t-vehicle_left{background:var(--ok)}.dot.t-manual_override{background:var(--muted)}
+
+/* Customer parking floor map */
+.floor-map {
+  width: 100%;
+  gap: 1rem;
+}
+
+.floor-map-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.floor-map-header h3 {
+  margin: 0;
+}
+
+.floor-available {
+  padding: .4rem .75rem;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, .12);
+  color: var(--ok);
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.floor-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .55rem;
+}
+
+.floor-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-width: 0;
+  padding: .65rem .4rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--glass);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: .85rem;
+}
+
+.floor-tab.active {
+  border-color: var(--accent);
+  background: var(--glass-hi);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.floor-tab-number {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--glass-hi);
+  font-weight: 800;
+}
+
+.parking-plan {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--glass);
+}
+
+.parking-plan-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-bottom: .8rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.parking-layout {
+  display: flex;
+  flex-direction: column;
+  gap: .7rem;
+}
+
+.parking-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(75px, 1fr));
+  gap: .55rem;
+}
+
+.parking-space {
+  min-width: 0;
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  padding: .5rem .2rem;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--glass);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: transform .15s, background .15s;
+}
+
+.parking-space:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+.parking-space:not(:disabled):hover {
+  transform: translateY(-2px);
+}
+
+.parking-space-icon {
+  font-size: 1.25rem;
+}
+
+.parking-space strong {
+  font-size: .85rem;
+}
+
+.parking-space small {
+  font-size: .68rem;
+  color: var(--muted);
+  text-transform: capitalize;
+}
+
+.parking-space.available {
+  border-color: rgba(52, 211, 153, .75);
+  background: rgba(52, 211, 153, .09);
+}
+
+.parking-space.reserved {
+  border-color: rgba(251, 191, 36, .75);
+  background: rgba(251, 191, 36, .09);
+}
+
+.parking-space.occupied {
+  border-color: rgba(248, 113, 113, .75);
+  background: rgba(248, 113, 113, .09);
+}
+
+.parking-space.maintenance {
+  border-color: var(--border);
+  background: rgba(154, 167, 180, .1);
+}
+
+.parking-space.selected {
+  border-color: var(--accent);
+  background: rgba(34, 211, 238, .2);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.driving-aisle {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: .5rem;
+  border-top: 2px dashed var(--muted);
+  border-bottom: 2px dashed var(--muted);
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+}
+
+.driving-aisle span:first-child,
+.driving-aisle span:last-child {
+  font-size: 1.2rem;
+}
+
+.parking-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .85rem 1.2rem;
+  font-size: .78rem;
+  color: var(--muted);
+}
+
+.parking-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.available-dot { background: #34d399; }
+.reserved-dot { background: #fbbf24; }
+.occupied-dot { background: #f87171; }
+.maintenance-dot { background: #9aa7b4; }
+.selected-dot { background: var(--accent); }
+
+@media (max-width: 520px) {
+  .floor-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .parking-plan {
+    padding: .65rem;
+  }
+
+  .parking-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .parking-space {
+    min-height: 78px;
+  }
+}
+.parking-space.selected,
+.parking-space.selected:disabled {
+  background: rgba(34, 211, 238, .25);
+  border-color: #22d3ee;
+  color: #0891b2;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, .35);
+}
+
+.parking-space.selected small {
+  color: #0891b2;
+}

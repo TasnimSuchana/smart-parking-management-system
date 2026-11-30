@@ -18,7 +18,9 @@ const Location = mongoose.model('Location', new mongoose.Schema({
 }, { timestamps: true }).index({ name: 'text', address: 'text', city: 'text' }));
 const Slot = mongoose.model('Slot', new mongoose.Schema({
   locationId: { type: mongoose.Schema.Types.ObjectId, ref: 'Location', required: true, index: true },
-  label: { type: String, required: true, maxlength: 20 }, category: { type: String, enum: CATS, default: 'standard' },
+  label: { type: String, required: true, maxlength: 20 },
+  floor: { type: String, enum: ['ground', 'first', 'second', 'third'], default: null },
+  category: { type: String, enum: CATS, default: 'standard' },
   status: { type: String, enum: STATUSES, default: 'available', index: true },
 }, { timestamps: true }).index({ locationId: 1, label: 1 }, { unique: true }));
 
@@ -27,7 +29,14 @@ const locBody = z.object({ name: z.string().trim().min(2).max(100), address: z.s
   lat: z.number().min(-90).max(90).optional(), lng: z.number().min(-180).max(180).optional(), active: z.boolean().optional(),
   amenities: z.object({ covered: z.boolean().optional(), cctv: z.boolean().optional(), evCharging: z.boolean().optional() }).strict().optional(),
   open24h: z.boolean().optional(), opensAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().or(z.literal('')), closesAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().or(z.literal('')) }).strict();
-const publicSlot = (s) => ({ id: s._id, locationId: s.locationId, label: s.label, category: s.category, status: s.status });
+const publicSlot = (s) => ({
+  id: s._id,
+  locationId: s.locationId,
+  label: s.label,
+  floor: s.floor,
+  category: s.category,
+  status: s.status
+});
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function setStatus(slot, status, by) {
@@ -65,14 +74,52 @@ async function setStatus(slot, status, by) {
   app.get('/admin/locations', authenticate(), adminOnly, asyncH(async (_req, res) => ok(res, await Location.find().sort('name'))));
 
   // ---- admin: slots ----
-  app.post('/locations/:id/slots', authenticate(), adminOnly, validate(z.object({ label: z.string().trim().min(1).max(20).optional(), prefix: z.string().trim().max(10).optional(), count: z.number().int().min(1).max(200).optional(), category: z.enum(CATS).default('standard') }).strict()), asyncH(async (req, res) => {
+app.post('/locations/:id/slots', authenticate(), adminOnly,
+  validate(z.object({
+    label: z.string().trim().min(1).max(20).optional(),
+    prefix: z.string().trim().max(10).optional(),
+    count: z.number().int().min(1).max(200).optional(),
+    floor: z.enum(['ground', 'first', 'second', 'third']).nullable().optional(),
+    category: z.enum(CATS).default('standard')
+  }).strict()),
+  asyncH(async (req, res) => {
     if (!(await Location.exists({ _id: req.params.id }))) throw notFound('Location not found');
-    const { label, prefix = 'S', count, category } = req.body; if (!label && !count) throw bad('Provide a label or a count');
-    const docs = label ? [{ label }] : Array.from({ length: count }, (_, i) => ({ label: `${prefix}${String(i + 1).padStart(2, '0')}` }));
-    const created = await Slot.insertMany(docs.map((d) => ({ ...d, category, locationId: req.params.id })), { ordered: false }).catch((e) => { if (e.code === 11000 || e.writeErrors) return e.insertedDocs || []; throw e; });
-    bus.audit(req, 'slots.created', { locationId: req.params.id, count: created.length }); ok(res, created.map(publicSlot), null, 201);
-  }));
-  app.put('/slots/:id', authenticate(), adminOnly, validate(z.object({ label: z.string().trim().min(1).max(20).optional(), category: z.enum(CATS).optional() }).strict()), asyncH(async (req, res) => { const s = await Slot.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true }); if (!s) throw notFound(); bus.audit(req, 'slot.updated', { id: req.params.id }); ok(res, publicSlot(s)); }));
+
+    const { label, prefix = 'S', count, floor = null, category } = req.body;
+
+    if (!label && !count) throw bad('Provide a label or a count');
+
+    const docs = label
+      ? [{ label }]
+      : Array.from({ length: count }, (_, i) => ({
+          label: `${prefix}${String(i + 1).padStart(2, '0')}`
+        }));
+
+    const created = await Slot.insertMany(
+      docs.map((d) => ({ ...d, floor, category, locationId: req.params.id })),
+      { ordered: false }
+    ).catch((e) => {
+      if (e.code === 11000 || e.writeErrors) return e.insertedDocs || [];
+      throw e;
+    });
+
+    bus.audit(req, 'slots.created', { locationId: req.params.id, count: created.length });
+    ok(res, created.map(publicSlot), null, 201);
+  })
+);
+app.put('/slots/:id', authenticate(), adminOnly,
+  validate(z.object({
+    label: z.string().trim().min(1).max(20).optional(),
+    floor: z.enum(['ground', 'first', 'second', 'third']).nullable().optional(),
+    category: z.enum(CATS).optional()
+  }).strict()),
+  asyncH(async (req, res) => {
+    const s = await Slot.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true });
+    if (!s) throw notFound();
+    bus.audit(req, 'slot.updated', { id: req.params.id });
+    ok(res, publicSlot(s));
+  })
+);
   app.delete('/slots/:id', authenticate(), adminOnly, asyncH(async (req, res) => { const s = await Slot.findByIdAndDelete(req.params.id); if (!s) throw notFound(); bus.audit(req, 'slot.deleted', { id: req.params.id }, 'warn'); ok(res, { deleted: true }); }));
 
   // Status update: admin only (server-side).

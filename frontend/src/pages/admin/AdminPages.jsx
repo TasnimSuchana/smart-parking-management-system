@@ -80,11 +80,38 @@ export function AdminLocations() {
 
 function LocationManager({ location, reload }) {
   const toast = useToast(); const slots = useAsync(() => unwrap(api.get(`/parking/locations/${location._id}/slots`)), [location._id]);
-  const [g, setG] = useState({ prefix: 'A', count: 10, category: 'standard' }); const [sel, setSel] = useState(null); const [delSlot, setDelSlot] = useState(null);
-  const gen = async (e) => { e.preventDefault(); try { await api.post(`/parking/locations/${location._id}/slots`, { prefix: g.prefix, count: +g.count, category: g.category }); toast('Slots added'); slots.reload(); } catch (x) { toast(errMsg(x), 'error'); } };
-  const act = async (fn, msg) => { try { await fn(); toast(msg); slots.reload(); setSel(null); } catch (x) { toast(errMsg(x), 'error'); } };
+  const [g, setG] = useState({ floor: 'ground', prefix: 'G', count: 10, category: 'standard' }); const [sel, setSel] = useState(null); const [delSlot, setDelSlot] = useState(null);
+  const gen = async (e) => {
+  e.preventDefault();
+  try {
+    await api.post(`/parking/locations/${location._id}/slots`, {
+      prefix: g.prefix,
+      count: +g.count,
+      floor: g.floor,
+      category: g.category
+    });
+    toast('Slots added');
+    slots.reload();
+  } catch (x) {
+    toast(errMsg(x), 'error');
+  }
+};
   return (
-    <div className="stack"><form className="row" onSubmit={gen}><input aria-label="Prefix" style={{ width: 80 }} value={g.prefix} maxLength={10} onChange={(e) => setG({ ...g, prefix: e.target.value })} /><input aria-label="Count" type="number" min={1} max={200} style={{ width: 90 }} value={g.count} onChange={(e) => setG({ ...g, count: e.target.value })} /><select aria-label="Category" style={{ width: 'auto' }} value={g.category} onChange={(e) => setG({ ...g, category: e.target.value })}>{['standard', 'compact', 'ev', 'disabled', 'vip'].map((c) => <option key={c}>{c}</option>)}</select><button className="btn sm primary">Add slots</button></form>
+    <div className="stack"><form className="row" onSubmit={gen}><select
+  aria-label="Floor"
+  value={g.floor}
+  style={{ width: 130 }}
+  onChange={(e) => {
+    const floor = e.target.value;
+    const prefixes = { ground: 'G', first: 'A', second: 'B', third: 'C' };
+    setG({ ...g, floor, prefix: prefixes[floor] });
+  }}
+>
+  <option value="ground">Ground Floor</option>
+  <option value="first">1st Floor</option>
+  <option value="second">2nd Floor</option>
+  <option value="third">3rd Floor</option>
+</select><input aria-label="Count" type="number" min={1} max={200} style={{ width: 90 }} value={g.count} onChange={(e) => setG({ ...g, count: e.target.value })} /><select aria-label="Category" style={{ width: 'auto' }} value={g.category} onChange={(e) => setG({ ...g, category: e.target.value })}>{['standard', 'compact', 'ev', 'disabled', 'vip'].map((c) => <option key={c}>{c}</option>)}</select><button className="btn sm primary">Add slots</button></form>
       {slots.loading ? <Spinner /> : !slots.data.length ? <Empty title="No slots yet" /> : <SlotGrid slots={slots.data} selected={sel?.id} onSelect={setSel} />}
       {sel && <div className="row"><strong>Slot {sel.label}</strong>{['available', 'maintenance'].map((st) => <button key={st} className="btn sm" onClick={() => act(() => api.patch(`/parking/slots/${sel.id}/status`, { status: st }), `Set to ${st}`)}>{st}</button>)}<button className="btn sm danger" onClick={() => setDelSlot(sel)}>Delete slot</button></div>}
       {delSlot && <Confirm title="Delete slot?" message={`Delete slot ${delSlot.label}?`} confirmLabel="Delete" onConfirm={() => { act(() => api.delete(`/parking/slots/${delSlot.id}`), 'Slot deleted'); setDelSlot(null); }} onClose={() => setDelSlot(null)} />}

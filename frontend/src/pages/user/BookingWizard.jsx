@@ -7,7 +7,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import api, { unwrap, unwrapPaged } from '../../services/api.js';
 import { Spinner, ErrorBox, Empty } from '../../components/UI.jsx';
 import BookingStepper from '../../components/BookingStepper.jsx';
-import SlotGrid from '../../components/SlotGrid.jsx';
+import FloorParkingMap from '../../components/FloorParkingMap.jsx';
 import VehicleSelector from '../../components/VehicleSelector.jsx';
 import PriceBreakdown from '../../components/PriceBreakdown.jsx';
 import QRCodeTicket from '../../components/QRCodeTicket.jsx';
@@ -136,7 +136,7 @@ function StepSlot({ locationId, range, slot, setSlot, onBack, onNext, setMsg }) 
       <p className="small muted">{dt(range.start)} to {dt(range.end)}. Only available slots can be selected.</p>
       {state.loading ? <Spinner label="Loading slots..." /> : state.error ? <ErrorBox message={state.error} onRetry={load} /> : !view.length ? <Empty title="No slots at this location." /> : <>
         {!free && <p className="err" role="alert">No available slots for this time.</p>}
-        <SlotGrid slots={view} selected={slot?.id} onSelect={(s) => { if (s.status === 'available') { setSlot(s); setMsg(''); } }} onlyAvailable />
+         <FloorParkingMap slots={view} selected={slot?.id} onSelect={(s) => { if (s.status === 'available') { setSlot(s); setMsg(''); } }} onlyAvailable />
         <p className="small muted">Green = available, yellow = reserved for this time, red = occupied, gray = maintenance, blue = your selection.</p></>}
       <div className="row"><button className="btn" onClick={onBack}>Back</button><button className="btn primary" disabled={!slot} onClick={onNext}>Continue</button></div></section>
   );
