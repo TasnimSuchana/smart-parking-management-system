@@ -114,6 +114,16 @@ function StepTime({ t, setT, err, location, onBack, onNext }) {
 
 function StepSlot({ locationId, range, slot, setSlot, onBack, onNext, setMsg }) {
   const [state, setState] = useState({ loading: true, slots: [], booked: new Set(), error: '' });
+  const [viewMode, setViewMode] = useState('2d');
+const [arSupported, setArSupported] = useState(false);
+
+useEffect(() => {
+  if (navigator.xr?.isSessionSupported) {
+    navigator.xr.isSessionSupported('immersive-ar')
+      .then(setArSupported)
+      .catch(() => setArSupported(false));
+  }
+}, []);
   const load = useCallback(async () => {
     try {
       const [slots, av] = await Promise.all([unwrap(api.get(`/parking/locations/${locationId}/slots`)), unwrap(api.get('/bookings/availability', { params: { locationId, start: range.start.toISOString(), end: range.end.toISOString() } }))]);
@@ -134,9 +144,54 @@ function StepSlot({ locationId, range, slot, setSlot, onBack, onNext, setMsg }) 
   return (
     <section className="glass card stack"><div className="row between"><h2>Choose a slot</h2><span className="small muted"><span className={`dot ${connected ? 'on' : 'off'}`} /> {connected ? 'Live' : 'Reconnecting...'}</span></div>
       <p className="small muted">{dt(range.start)} to {dt(range.end)}. Only available slots can be selected.</p>
+      <div className="row">
+  <button
+    type="button"
+    className={`btn ${viewMode === '2d' ? 'primary' : ''}`}
+    onClick={() => setViewMode('2d')}
+  >
+    2D View
+  </button>
+  <button
+    type="button"
+    className={`btn ${viewMode === 'ar' ? 'primary' : ''}`}
+    onClick={() => setViewMode('ar')}
+  >
+    AR Preview
+  </button>
+</div>
       {state.loading ? <Spinner label="Loading slots..." /> : state.error ? <ErrorBox message={state.error} onRetry={load} /> : !view.length ? <Empty title="No slots at this location." /> : <>
         {!free && <p className="err" role="alert">No available slots for this time.</p>}
-         <FloorParkingMap slots={view} selected={slot?.id} onSelect={(s) => { if (s.status === 'available') { setSlot(s); setMsg(''); } }} onlyAvailable />
+        {viewMode === '2d' ? (
+  <FloorParkingMap
+    slots={view}
+    selected={slot?.id}
+    onSelect={(s) => {
+      if (s.status === 'available') {
+        setSlot(s);
+        setMsg('');
+      }
+    }}
+    onlyAvailable
+  />
+) : (
+  <div className="glass card stack">
+    <h3>AR Preview</h3>
+    <p className="small muted">
+      This is an AR preview placeholder. Live AR navigation is not implemented yet.
+    </p>
+    {!arSupported && (
+      <p className="small err">
+        AR navigation is not available on this device.
+      </p>
+    )}
+    {arSupported && (
+      <p className="small muted">
+        Your browser supports WebXR, but live AR navigation is not connected yet.
+      </p>
+    )}
+  </div>
+)}
         <p className="small muted">Green = available, yellow = reserved for this time, red = occupied, gray = maintenance, blue = your selection.</p></>}
       <div className="row"><button className="btn" onClick={onBack}>Back</button><button className="btn primary" disabled={!slot} onClick={onNext}>Continue</button></div></section>
   );

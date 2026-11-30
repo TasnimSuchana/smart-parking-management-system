@@ -28,6 +28,8 @@ export default function ParkingMap({ locations, selectedId, onSelect, userPos })
   const mapRef = useRef(null);
   const layerRef = useRef(null);
   const userMarkerRef = useRef(null);
+  const routeRef = useRef(null);
+const [routeInfo, setRouteInfo] = useState(null);
   const onSelectRef = useRef(onSelect);
   const [tilesFailed, setTilesFailed] = useState(false);
 
@@ -112,14 +114,65 @@ export default function ParkingMap({ locations, selectedId, onSelect, userPos })
     else map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 16 });
   }, [fitKey, hasPts]);
 
-  // 5) Move to the selected location.
+ // 5) Zoom in to the selected location.
+useEffect(() => {
+  const map = mapRef.current;
+  if (!map || !selectedId) return;
+
+  const l = pts.find((p) => p._id === selectedId);
+  if (l) {
+    map.setView([l.lat, l.lng], 15, { animate: true });
+  }
+}, [selectedId]);
+  // 6) Fetch and display a real driving route.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !selectedId) return;
-    const l = pts.find((p) => p._id === selectedId);
-    if (l) map.panTo([l.lat, l.lng]);
-  }, [selectedId]);
 
+    if (routeRef.current) {
+      routeRef.current.remove();
+      routeRef.current = null;
+    }
+    setRouteInfo(null);
+
+    if (!map || !validPos(userPos) || !selectedId) return;
+
+    const destination = pts.find((p) => p._id === selectedId);
+    if (!destination) return;
+
+    const controller = new AbortController();
+
+    fetch(
+      `https://router.project-osrm.org/route/v1/driving/${userPos.lng},${userPos.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson`,
+      { signal: controller.signal }
+    )
+      .then((res) => {
+        if (!res.ok) throw new Error('Route unavailable');
+        return res.json();
+      })
+      .then((data) => {
+        const route = data.routes?.[0];
+        if (!route) return;
+
+        routeRef.current = L.geoJSON(route.geometry, {
+          style: {
+            color: '#2563eb',
+            weight: 5,
+            opacity: 0.85,
+            dashArray: '8 10',
+          },
+        }).addTo(map);
+
+        setRouteInfo({
+          distance: (route.distance / 1000).toFixed(1),
+          duration: Math.round(route.duration / 60),
+        });
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') setRouteInfo(null);
+      });
+
+    return () => controller.abort();
+  }, [selectedId, userPos?.lat, userPos?.lng]);
   if (!hasPts) {
     return <div className="empty"><strong>No map positions yet</strong><p className="small">Locations appear on the map once an administrator adds their latitude and longitude. They are still listed below.</p></div>;
   }
@@ -127,6 +180,12 @@ export default function ParkingMap({ locations, selectedId, onSelect, userPos })
   return (
     <div className="pmap-wrap">
       <div ref={hostRef} className="pmap" role="group" aria-label="Parking locations map" />
+      {routeInfo && (
+  <p className="small">
+    Driving distance: {routeInfo.distance} km ·
+    Estimated time: {routeInfo.duration} minutes
+  </p>
+)}
       {tilesFailed && <p className="small pmap-note">The map background could not load (check your internet connection). Parking locations are still shown.</p>}
       <div className="legend" style={{ marginTop: '.5rem' }}>
         {Object.entries(LEVEL_LABEL).map(([k, v]) => <span key={k}><span className="dot" style={{ background: COLORS[k] }} /> {v}</span>)}
