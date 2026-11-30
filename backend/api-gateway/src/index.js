@@ -33,7 +33,7 @@ for (const [path, svc] of routes) {
   app.use(`/api/v1/${path}`, createProxyMiddleware({ target, changeOrigin: false, proxyTimeout: 15000, timeout: 15000, pathRewrite: { [`^/api/v1/${path}`]: path === 'monitoring' ? '/monitoring' : '' }, on: { error: (_e, _q, res) => { if (res.writeHead) { res.writeHead(502, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ success: false, error: { code: 'UPSTREAM_UNAVAILABLE', message: 'Service unavailable' } })); } } } }));
 }
 const ws = createProxyMiddleware({ target: url('notification', PORTS.notification), ws: true, changeOrigin: false });
-app.use('/socket.io', ws);
+app.use((req, res, next) => req.url.startsWith('/socket.io') ? ws(req, res, next) : next());
 app.use('/api', (_q, res) => res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Route not found' } }));
 const server = app.listen(4000, () => console.log('[api-gateway] listening on 4000'));
 server.on('upgrade', ws.upgrade);
