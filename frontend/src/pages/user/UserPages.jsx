@@ -26,8 +26,24 @@ export function UserOverview() {
 }
 
 export function Bookings() {
-  useTitle('Bookings & history'); const toast = useToast(); const [page, setPage] = useState(1);
-  const b = useAsync(() => unwrapPaged(api.get('/bookings', { params: { page, limit: 10 } })), [page]);
+  useTitle('Bookings & history');
+  const toast = useToast();
+
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState('all');
+
+  const b = useAsync(
+    () => unwrapPaged(
+      api.get('/bookings', {
+        params: {
+          page,
+          limit: 10,
+          ...(status !== 'all' && { status }),
+        },
+      })
+    ),
+    [page, status]
+  );
   const cfg = useAsync(() => unwrap(api.get('/payments/config')).catch(() => ({ demoPaymentEnabled: false })), []);
   const [ticket, setTicket] = useState(null);
 const [cancel, setCancel] = useState(null);
@@ -70,8 +86,33 @@ const doExtend = async () => {
   if (b.loading) return <Spinner label="Loading your bookings..." />; if (b.error) return <ErrorBox message={b.error} onRetry={b.reload} />;
   return (
     <div className="stack"><div className="row between"><h1>Bookings & parking history</h1><Link className="btn primary" to="/account/book">New booking</Link></div>
-      {!b.data.items.length ? <Empty title="No bookings yet"><p><Link className="btn primary" to="/account/book">Book parking</Link></p></Empty> : (
-        <div className="glass card table-wrap"><table><thead><tr><th>Booking</th><th>Location</th><th>Slot</th><th>Start</th><th>End</th><th>Entry</th><th>Exit</th><th>Duration</th><th>Amount</th><th>Status</th><th /></tr></thead><tbody>
+          <div className="row" style={{ alignItems: 'center', gap: '12px' }}>
+        <label htmlFor="booking-status">Filter by status:</label>
+
+        <select
+          id="booking-status"
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="all">All Bookings</option>
+          <option value="reserved">Reserved</option>
+          <option value="active">Active</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="expired">Expired</option>
+        </select>
+      </div>
+{!b.data.items.length ? (
+  <Empty
+    title={status === 'all' ? 'No bookings yet' : 'No bookings found'}
+    hint={status === 'all' ? 'Book parking to see your bookings here.' : `No ${status} bookings found.`}
+  >
+    {status === 'all' && <p><Link className="btn primary" to="/account/book">Book parking</Link></p>}
+  </Empty>
+) : (        <div className="glass card table-wrap"><table><thead><tr><th>Booking</th><th>Location</th><th>Slot</th><th>Start</th><th>End</th><th>Entry</th><th>Exit</th><th>Duration</th><th>Amount</th><th>Status</th><th /></tr></thead><tbody>
           {b.data.items.map((x) => <tr key={x.id}><td>{x.bookingNo}</td><td>{x.locationName}</td><td>{x.slotLabel}</td><td>{dt(x.start)}</td><td>{dt(x.end)}</td><td>{dt(x.entryAt)}</td><td>{dt(x.exitAt)}</td><td>{x.durationMinutes ? `${x.durationMinutes} min` : '-'}</td><td>{money(x.finalAmount ?? x.quote?.total, x.quote?.currency)}</td><td><Badge value={x.status} /></td>
             <td className="row">
   {['reserved', 'active'].includes(x.status) && <button className="btn sm" onClick={() => showTicket(x)}>View QR</button>}
