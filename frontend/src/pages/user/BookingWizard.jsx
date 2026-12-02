@@ -20,9 +20,12 @@ const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 const localTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const stamp = (date, time) => new Date(`${date}T${time}:00`);
 
+// Exit at or before the entry time means the next day (overnight booking, up to 24 hours).
+const endOf = (date, start, end) => { const s = stamp(date, start); const e = stamp(date, end); return +e <= +s ? new Date(+e + 24 * HOUR) : e; };
+
 function timeError({ date, start, end }) {
   if (!date || !start || !end) return 'Choose a date, an entry time and an exit time.';
-  const s = stamp(date, start), e = stamp(date, end);
+  const s = stamp(date, start), e = endOf(date, start, end);
   if (Number.isNaN(+s) || Number.isNaN(+e)) return 'Enter a valid date and time.';
   if (+s < Date.now() - 5 * 60000) return 'You cannot book a time in the past.';
   if (+e <= +s) return 'Exit time must be after entry time.';
@@ -47,7 +50,7 @@ export default function BookingWizard() {
   const cfg = useAsync(() => unwrap(api.get('/payments/config')).catch(() => ({ demoPaymentEnabled: false })), []);
   const location = locs.data?.items.find((l) => l._id === locationId);
   const vehicle = vehicles.data?.find((v) => v.id === vehicleId);
-  const tErr = timeError(t); const range = useMemo(() => (tErr ? null : { start: stamp(t.date, t.start), end: stamp(t.date, t.end) }), [t, tErr]);
+  const tErr = timeError(t); const range = useMemo(() => (tErr ? null : { start: stamp(t.date, t.start), end: endOf(t.date, t.start, t.end) }), [t, tErr]);
 
   useEffect(() => { if (vehicles.data?.length && !vehicleId) setVehicleId(vehicles.data[0].id); }, [vehicles.data, vehicleId]);
 
@@ -107,7 +110,7 @@ function StepTime({ t, setT, err, location, onBack, onNext }) {
         <div className="field"><label htmlFor="s">Entry time</label><input id="s" type="time" value={t.start} onChange={(e) => setT({ ...t, start: e.target.value })} /></div>
         <div className="field"><label htmlFor="e">Exit time</label><input id="e" type="time" value={t.end} onChange={(e) => setT({ ...t, end: e.target.value })} /></div>
       </div>
-      {err ? <p className="err" role="alert">{err}</p> : <p className="small muted">Entry and exit must be on the same day. Duration 1 to 24 hours.</p>}
+      {err ? <p className="err" role="alert">{err}</p> : <p className="small muted">Duration 1 to 24 hours. {(() => { const m = Math.round((+endOf(t.date, t.start, t.end) - +stamp(t.date, t.start)) / 60000); return Number.isNaN(m) ? '' : `You will park for ${Math.floor(m / 60)}h ${m % 60}m${+stamp(t.date, t.end) <= +stamp(t.date, t.start) ? ' (exit is on the next day)' : ''}.`; })()}</p>}
       <div className="row"><button className="btn" onClick={onBack}>Back</button><button className="btn primary" disabled={!!err} onClick={onNext}>Continue</button></div></section>
   );
 }
