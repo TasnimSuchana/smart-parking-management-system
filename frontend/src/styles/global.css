@@ -307,3 +307,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 .parking-space.selected small {
   color: #0891b2;
 }
+/* camera-stage-text-fix: keep text readable on the dark camera stage */
+.stage-empty{color:#e6edf3}
+.stage-empty strong{color:#fff}
+.stage-empty .muted{color:#b8c4d0 !important}
