@@ -54,6 +54,12 @@ export default function CameraMonitor() {
     try { // Permission is requested only now. Rear camera preferred on phones.
       stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
     } catch (e) { setState(e.name === 'NotAllowedError' ? 'denied' : 'error'); setNote(e.name === 'NotAllowedError' ? 'Camera permission was denied. Allow camera access in your browser settings and try again.' : 'No usable camera was found.'); return; }
+    if (!zone.calibratedAt) { // not calibrated yet: show the live camera only (no server session, no detection)
+      video.current.srcObject = stream.current; await video.current.play().catch(() => {});
+      if (video.current.videoWidth) setAspect(`${video.current.videoWidth} / ${video.current.videoHeight}`);
+      setState('live'); setNote('Preview only. This zone is not calibrated yet, so vehicles are not detected. Open Zones & calibration below and press Calibrate.');
+      stream.current.getVideoTracks()[0].addEventListener('ended', () => stop('disconnected')); return;
+    }
     try { const s = await unwrap(api.post('/camera/sessions', { zoneId: zone._id })); session.current = s._id; }
     catch (e) { setNote(errMsg(e)); await stop('error'); return; }
     video.current.srcObject = stream.current; await video.current.play().catch(() => {});
