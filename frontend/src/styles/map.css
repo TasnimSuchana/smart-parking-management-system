@@ -15,32 +15,52 @@
 
 .pmap-note { margin: .4rem 0 0; }
 
-/* Marker: coloured circle with the free-slot count. */
-.pmap-icon { background: transparent; border: 0; }
+/* Flag markers with free-slot counts. */
+.pmap-icon {
+  background: transparent;
+  border: 0;
+}
+
 .pmap-pin {
-  width: 36px;
-  height: 36px;
+  position: relative;
+  width: 32px;
+  height: 27px;
   display: grid;
   place-items: center;
-  border: 3px solid #ffffff;
-  border-radius: 50%;
+  background: #171717;
+  border: 2px solid #ffffff;
+  border-radius: 4px 4px 4px 0;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
   color: #ffffff;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
-  line-height: 1;
   cursor: pointer;
   transition: transform .12s ease;
 }
-.pmap-pin--plenty { background: var(--ok, #1f7a4f); }
-.pmap-pin--limited { background: var(--warn, #b7791f); }
-.pmap-pin--full { background: var(--bad, #c0392b); }
-.pmap-pin--unavailable { background: var(--muted, #6b7280); }
-.pmap-pin.is-selected {
-  transform: scale(1.18);
-  box-shadow: 0 0 0 4px var(--accent, #1f6b4f), 0 2px 8px rgba(0, 0, 0, .4);
+
+.pmap-pin::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  bottom: -9px;
+  border-top: 9px solid #171717;
+  border-right: 9px solid transparent;
 }
-.leaflet-marker-icon:focus-visible .pmap-pin { outline: 3px solid #111111; outline-offset: 2px; }
+
+.pmap-pin.is-selected {
+  background: #2563eb;
+  transform: scale(1.18);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .3);
+}
+
+.pmap-pin.is-selected::after {
+  border-top-color: #2563eb;
+}
+
+.leaflet-marker-icon:focus-visible .pmap-pin {
+  outline: 3px solid #111111;
+  outline-offset: 2px;
+}
 
 /* Location name under each marker. */
 .leaflet-tooltip.pmap-label {

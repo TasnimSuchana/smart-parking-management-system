@@ -18,16 +18,17 @@ const validPos = (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng);
 
 function pinElement(l, level, selected) {
   const el = document.createElement('div');
-  el.className = `pmap-pin pmap-pin--${level}${selected ? ' is-selected' : ''}`;
+  el.className = `pmap-pin${selected ? ' is-selected' : ''}`;
   el.textContent = String(l.slots?.available ?? 0);
   return el;
 }
 
-export default function ParkingMap({ locations, selectedId, onSelect, userPos }) {
+export default function ParkingMap({ locations, selectedId, onSelect, userPos, destination }) {
   const hostRef = useRef(null);
   const mapRef = useRef(null);
   const layerRef = useRef(null);
   const userMarkerRef = useRef(null);
+const destinationMarkerRef = useRef(null);
   const routeRef = useRef(null);
 const [routeInfo, setRouteInfo] = useState(null);
   const onSelectRef = useRef(onSelect);
@@ -113,7 +114,35 @@ const [routeInfo, setRouteInfo] = useState(null);
     if (points.length === 1) map.setView(points[0], 15);
     else map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 16 });
   }, [fitKey, hasPts]);
+// Show the searched destination on the map.
+useEffect(() => {
+  const map = mapRef.current;
+  if (!map) return;
 
+  if (destinationMarkerRef.current) {
+    destinationMarkerRef.current.remove();
+    destinationMarkerRef.current = null;
+  }
+
+  if (!validPos(destination)) return;
+
+  destinationMarkerRef.current = L.circleMarker(
+    [destination.lat, destination.lng],
+    {
+      radius: 10,
+      color: '#ffffff',
+      weight: 3,
+      fillColor: '#f59e0b',
+      fillOpacity: 1,
+    }
+  )
+    .bindTooltip(destination.name || 'Searched destination')
+    .addTo(map);
+
+  map.setView([destination.lat, destination.lng], 13, {
+    animate: true,
+  });
+}, [destination?.lat, destination?.lng, hasPts]);
  // 5) Zoom in to the selected location.
 useEffect(() => {
   const map = mapRef.current;
@@ -124,55 +153,56 @@ useEffect(() => {
     map.setView([l.lat, l.lng], 15, { animate: true });
   }
 }, [selectedId]);
-  // 6) Fetch and display a real driving route.
-  useEffect(() => {
-    const map = mapRef.current;
+ // 6) Fetch and display a real driving route.
+useEffect(() => {
+  const map = mapRef.current;
+  const origin = destination || userPos;
 
-    if (routeRef.current) {
-      routeRef.current.remove();
-      routeRef.current = null;
-    }
-    setRouteInfo(null);
+  if (routeRef.current) {
+    routeRef.current.remove();
+    routeRef.current = null;
+  }
+  setRouteInfo(null);
 
-    if (!map || !validPos(userPos) || !selectedId) return;
+  if (!map || !validPos(origin) || !selectedId) return;
 
-    const destination = pts.find((p) => p._id === selectedId);
-    if (!destination) return;
+  const parkingLocation = pts.find((p) => p._id === selectedId);
+  if (!parkingLocation) return;
 
-    const controller = new AbortController();
+  const controller = new AbortController();
 
-    fetch(
-      `https://router.project-osrm.org/route/v1/driving/${userPos.lng},${userPos.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson`,
-      { signal: controller.signal }
-    )
-      .then((res) => {
-        if (!res.ok) throw new Error('Route unavailable');
-        return res.json();
-      })
-      .then((data) => {
-        const route = data.routes?.[0];
-        if (!route) return;
+  fetch(
+    `https://router.project-osrm.org/route/v1/driving/${origin.lng},${origin.lat};${parkingLocation.lng},${parkingLocation.lat}?overview=full&geometries=geojson`,
+    { signal: controller.signal }
+  )
+    .then((res) => {
+      if (!res.ok) throw new Error('Route unavailable');
+      return res.json();
+    })
+    .then((data) => {
+      const route = data.routes?.[0];
+      if (!route) return;
 
-        routeRef.current = L.geoJSON(route.geometry, {
-          style: {
-            color: '#2563eb',
-            weight: 5,
-            opacity: 0.85,
-            dashArray: '8 10',
-          },
-        }).addTo(map);
+      routeRef.current = L.geoJSON(route.geometry, {
+        style: {
+          color: '#2563eb',
+          weight: 5,
+          opacity: 0.85,
+          dashArray: '8 10',
+        },
+      }).addTo(map);
 
-        setRouteInfo({
-          distance: (route.distance / 1000).toFixed(1),
-          duration: Math.round(route.duration / 60),
-        });
-      })
-      .catch((err) => {
-        if (err.name !== 'AbortError') setRouteInfo(null);
+      setRouteInfo({
+        distance: (route.distance / 1000).toFixed(1),
+        duration: Math.round(route.duration / 60),
       });
+    })
+    .catch((err) => {
+      if (err.name !== 'AbortError') setRouteInfo(null);
+    });
 
-    return () => controller.abort();
-  }, [selectedId, userPos?.lat, userPos?.lng]);
+  return () => controller.abort();
+}, [selectedId, userPos?.lat, userPos?.lng, destination?.lat, destination?.lng]);
   if (!hasPts) {
     return <div className="empty"><strong>No map positions yet</strong><p className="small">Locations appear on the map once an administrator adds their latitude and longitude. They are still listed below.</p></div>;
   }
