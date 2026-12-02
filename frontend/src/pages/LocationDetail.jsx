@@ -15,11 +15,11 @@ export default function LocationDetail() {
   const { id } = useParams(); const { user } = useAuth();
   const loc = useAsync(() => unwrap(api.get(`/parking/locations/${id}`)), [id]);
   const slotsQ = useAsync(() => unwrap(api.get(`/parking/locations/${id}/slots`)), [id]);
-  const [slots, setSlots] = useState([]); const [cat, setCat] = useState('');
+  const [slots, setSlots] = useState([]); const [cat, setCat] = useState(''); const [slotQuery, setSlotQuery] = useState(''); const [slotStatus, setSlotStatus] = useState('');
   useTitle(loc.data?.name || 'Location');
   useEffect(() => { if (slotsQ.data) setSlots(slotsQ.data); }, [slotsQ.data]);
   const { connected } = useSocket({ 'slot:updated': (u) => setSlots((l) => l.map((s) => (s.id === u.slotId ? { ...s, status: u.status } : s))) }, { locationId: id });
-  const shown = cat ? slots.filter((s) => s.category === cat) : slots;
+  const shown = slots.filter((s) => (!cat || s.category === cat) && (!slotStatus || s.status === slotStatus) && (!slotQuery.trim() || `${s.label} ${s.id}`.toLowerCase().includes(slotQuery.trim().toLowerCase())));
 
   if (loc.loading || slotsQ.loading) return <Spinner label="Loading parking location..." />;
   if (loc.error) return <ErrorBox message={loc.error} onRetry={loc.reload} />;
@@ -32,9 +32,16 @@ export default function LocationDetail() {
           {user?.role === 'user' && <Link className="btn primary" to={`/account/book?location=${id}`}>Book now</Link>}</div></div>
       <section className="glass card">
         <div className="row between"><h2>Slots (live)</h2><span className="small muted"><span className={`dot ${connected ? 'on' : 'off'}`} /> {connected ? 'Live' : 'Reconnecting...'}</span></div>
-        <div className="row" style={{ margin: '.5rem 0 1rem' }}><label htmlFor="cat" className="small muted">Category</label>
-          <select id="cat" style={{ width: 'auto' }} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All</option>{['standard', 'compact', 'ev', 'disabled', 'vip'].map((c) => <option key={c}>{c}</option>)}</select></div>
-        {!shown.length ? <Empty title="No slots to show" /> : <SlotGrid slots={shown} />}
+        <div className="row" style={{ margin: '.5rem 0 1rem', flexWrap: 'wrap' }}>
+          <label className="skip" htmlFor="slot-search">Search slot ID</label>
+          <input id="slot-search" value={slotQuery} onChange={(e) => setSlotQuery(e.target.value)} placeholder="Search by slot ID / label" style={{ flex: '1 1 190px' }} maxLength={40} />
+          <label className="small muted" htmlFor="cat">Category</label>
+          <select id="cat" style={{ width: 'auto' }} value={cat} onChange={(e) => setCat(e.target.value)}><option value="">All categories</option>{['standard', 'compact', 'ev', 'disabled', 'vip'].map((c) => <option key={c}>{c}</option>)}</select>
+          <label className="small muted" htmlFor="slot-status">Status</label>
+          <select id="slot-status" style={{ width: 'auto' }} value={slotStatus} onChange={(e) => setSlotStatus(e.target.value)}><option value="">All statuses</option>{['available', 'occupied', 'reserved', 'maintenance'].map((v) => <option key={v} value={v}>{v}</option>)}</select>
+          {(slotQuery || cat || slotStatus) && <button className="btn sm" onClick={() => { setSlotQuery(''); setCat(''); setSlotStatus(''); }}>Clear filters</button>}
+        </div>
+        {!shown.length ? <Empty title="No matching slots" hint="Try changing your search or filters." /> : <SlotGrid slots={shown} />}
         <p className="small muted" style={{ marginTop: '.75rem' }}>This shows each slot's status right now. When you book, availability for your chosen time window is checked.</p>
       </section>
       <PriceBox locationId={id} />

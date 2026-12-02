@@ -27,7 +27,10 @@ export function UserOverview() {
 
 export function Bookings() {
   useTitle('Bookings & history'); const toast = useToast(); const [page, setPage] = useState(1);
-  const b = useAsync(() => unwrapPaged(api.get('/bookings', { params: { page, limit: 10 } })), [page]);
+  const [search, setSearch] = useState(''); const [statusFilter, setStatusFilter] = useState(''); const [vehicleFilter, setVehicleFilter] = useState('');
+  const b = useAsync(() => unwrapPaged(api.get('/bookings', { params: { page, limit: 10, ...(statusFilter ? { status: statusFilter } : {}) } })), [page, statusFilter]);
+  const historyItems = (b.data?.items || []).filter((x) => (!vehicleFilter || x.vehicleType === vehicleFilter) &&
+    (!search.trim() || [x.bookingNo, x.locationName, x.slotLabel, x.plateMasked].some((v) => (v || '').toLowerCase().includes(search.trim().toLowerCase()))));
   const cfg = useAsync(() => unwrap(api.get('/payments/config')).catch(() => ({ demoPaymentEnabled: false })), []);
   const [ticket, setTicket] = useState(null);
 const [cancel, setCancel] = useState(null);
@@ -70,14 +73,20 @@ const doExtend = async () => {
   if (b.loading) return <Spinner label="Loading your bookings..." />; if (b.error) return <ErrorBox message={b.error} onRetry={b.reload} />;
   return (
     <div className="stack"><div className="row between"><h1>Bookings & parking history</h1><Link className="btn primary" to="/account/book">New booking</Link></div>
+      <section className="glass card"><div className="row" style={{ flexWrap: 'wrap' }}>
+        <label className="skip" htmlFor="booking-search">Search booking history</label><input id="booking-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search booking, location, slot or plate" style={{ flex: '1 1 220px' }} />
+        <label className="skip" htmlFor="booking-status">Filter by status</label><select id="booking-status" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} style={{ width: 'auto' }}><option value="">All statuses</option>{['reserved', 'active', 'completed', 'cancelled', 'expired'].map((v) => <option key={v} value={v}>{v}</option>)}</select>
+        <label className="skip" htmlFor="booking-vehicle">Filter by vehicle type</label><select id="booking-vehicle" value={vehicleFilter} onChange={(e) => setVehicleFilter(e.target.value)} style={{ width: 'auto' }}><option value="">All vehicle types</option>{['car', 'bike', 'suv', 'truck', 'ev'].map((v) => <option key={v} value={v}>{v.toUpperCase()}</option>)}</select>
+        {(search || statusFilter || vehicleFilter) && <button className="btn sm" onClick={() => { setSearch(''); setStatusFilter(''); setVehicleFilter(''); setPage(1); }}>Clear filters</button>}
+      </div><p className="small muted" style={{ marginBottom: 0 }}>Search and vehicle type filters apply to the current page of results.</p></section>
       {!b.data.items.length ? <Empty title="No bookings yet"><p><Link className="btn primary" to="/account/book">Book parking</Link></p></Empty> : (
-        <div className="glass card table-wrap"><table><thead><tr><th>Booking</th><th>Location</th><th>Slot</th><th>Start</th><th>End</th><th>Entry</th><th>Exit</th><th>Duration</th><th>Amount</th><th>Status</th><th /></tr></thead><tbody>
-          {b.data.items.map((x) => <tr key={x.id}><td>{x.bookingNo}</td><td>{x.locationName}</td><td>{x.slotLabel}</td><td>{dt(x.start)}</td><td>{dt(x.end)}</td><td>{dt(x.entryAt)}</td><td>{dt(x.exitAt)}</td><td>{x.durationMinutes ? `${x.durationMinutes} min` : '-'}</td><td>{money(x.finalAmount ?? x.quote?.total, x.quote?.currency)}</td><td><Badge value={x.status} /></td>
+        historyItems.length ? <div className="glass card table-wrap"><table><thead><tr><th>Booking</th><th>Location</th><th>Slot</th><th>Start</th><th>End</th><th>Entry</th><th>Exit</th><th>Duration</th><th>Amount</th><th>Status</th><th /></tr></thead><tbody>
+          {historyItems.map((x) => <tr key={x.id}><td>{x.bookingNo}</td><td>{x.locationName}</td><td>{x.slotLabel}</td><td>{dt(x.start)}</td><td>{dt(x.end)}</td><td>{dt(x.entryAt)}</td><td>{dt(x.exitAt)}</td><td>{x.durationMinutes ? `${x.durationMinutes} min` : '-'}</td><td>{money(x.finalAmount ?? x.quote?.total, x.quote?.currency)}</td><td><Badge value={x.status} /></td>
             <td className="row">
   {['reserved', 'active'].includes(x.status) && <button className="btn sm" onClick={() => showTicket(x)}>View QR</button>}
   {x.status === 'reserved' && <button className="btn sm" onClick={() => { setExtend(x); setExtraHours(1); }}>Extend</button>}
   {x.status === 'reserved' && <button className="btn sm danger" onClick={() => setCancel(x)}>Cancel</button>}
-</td></tr>)}</tbody></table></div>)}
+</td></tr>)}</tbody></table></div> : <Empty title="No matching bookings" hint="Try a different search or filter." />)}
       <div className="row"><button className="btn sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button><button className="btn sm" disabled={page * 10 >= b.data.meta.total} onClick={() => setPage(page + 1)}>Next</button></div>
       {ticket && <Modal title={`Ticket - ${ticket.booking.bookingNo}`} onClose={() => setTicket(null)}>
         <QRCodeTicket booking={ticket.booking} token={ticket.token} expiresAt={ticket.expiresAt} payment={ticket.payment} onCopied={toast} />
